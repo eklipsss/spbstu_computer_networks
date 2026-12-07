@@ -410,7 +410,7 @@ def main() -> None:
     timeout = 50
     windows = [1, 4, 8, 16]
     loss_percent = list(range(0, 51, 5))
-    output = Path("results")
+    output = Path(__file__).resolve().parent / "results"
 
     output.mkdir(parents=True, exist_ok=True)
 
