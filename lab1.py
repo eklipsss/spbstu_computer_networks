@@ -5,7 +5,7 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean, stdev
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 
@@ -174,7 +174,7 @@ class GBNSimulator:
         self.propagation_delay = propagation_delay
         self.timeout = timeout
 
-    def run(self) -> SimulationResult:
+    def run(self, on_receive: Optional[Callable[[int], None]] = None) -> SimulationResult:
         sender = GBNSender(self.n, self.w)
         transmissions = 0
         time_slot = 0
@@ -188,7 +188,10 @@ class GBNSimulator:
                 raise RuntimeError("simulation did not converge, reduce loss probability")
 
             for seq in data_arrivals.pop(time_slot, []):
+                accepted = seq == self.receiver.expected_seq
                 ack = self.receiver.receive(seq)
+                if on_receive is not None and accepted:
+                    on_receive(seq)
                 ack_time = time_slot + self.propagation_delay
                 ack_arrivals.setdefault(ack_time, []).append(ack)
 
@@ -241,7 +244,7 @@ class SRSimulator:
         self.propagation_delay = propagation_delay
         self.timeout = timeout
 
-    def run(self) -> SimulationResult:
+    def run(self, on_receive: Optional[Callable[[int], None]] = None) -> SimulationResult:
         sender = SRSender(self.n, self.w)
         transmissions = 0
         time_slot = 0
@@ -255,7 +258,10 @@ class SRSimulator:
                 raise RuntimeError("simulation did not converge, reduce loss probability")
 
             for seq in data_arrivals.pop(time_slot, []):
+                accepted = seq >= self.receiver.base and seq not in self.receiver.buffer
                 ack = self.receiver.receive(seq)
+                if on_receive is not None and accepted:
+                    on_receive(seq)
                 ack_time = time_slot + self.propagation_delay
                 ack_arrivals.setdefault(ack_time, []).append(ack)
 
@@ -289,6 +295,7 @@ def run_one(
     seed: int,
     propagation_delay: int,
     timeout: int,
+    on_receive: Optional[Callable[[int], None]] = None,
 ) -> SimulationResult:
     rng = random.Random(seed)
     if protocol == "GBN":
@@ -311,7 +318,7 @@ def run_one(
         )
     else:
         raise ValueError(f"unknown protocol: {protocol}")
-    return sim.run()
+    return sim.run(on_receive)
 
 
 def experiment(

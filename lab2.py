@@ -243,6 +243,15 @@ class OSPFNetwork:
         self.lsa_transmissions += transmissions
         return transmissions
 
+    def fail_links(self, links: Iterable[EdgeKey]) -> None:
+        failed = {edge_key(a, b) for a, b in links}
+        if not failed <= self.active_links:
+            raise ValueError("Only active links can fail")
+
+        self.active_links.difference_update(failed)
+        self.failed_links.update(failed)
+        self._sync_physical_neighbors()
+
     def fail_random_links(
         self,
         probability: float,
@@ -257,11 +266,7 @@ class OSPFNetwork:
         if ensure_at_least_one and active and not failed:
             failed = [rng.choice(active)]
 
-        for edge in failed:
-            self.active_links.remove(edge)
-            self.failed_links.add(edge)
-
-        self._sync_physical_neighbors()
+        self.fail_links(failed)
         return failed
 
     def send_data(self, source: int, destination: int) -> DeliveryResult:
